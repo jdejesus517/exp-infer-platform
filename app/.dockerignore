@@ -1,0 +1,11 @@
+# Paths are relative to the build context (app/).
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+tests
+docs
+README.md
+pytest.ini
