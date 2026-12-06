@@ -50,6 +50,15 @@ Run tests with:
 uv run pytest
 ```
 
+Lint, format, and type-check with [Ruff](https://docs.astral.sh/ruff/) and
+[mypy](https://mypy.readthedocs.io/) (both configured in `pyproject.toml`):
+
+```sh
+uv run ruff check .          # lint (add --fix to auto-fix)
+uv run ruff format .         # format
+uv run mypy src tests        # type-check (strict mode, Pydantic plugin)
+```
+
 ## Run with Docker
 
 This directory is the Docker build context. From the repository root:

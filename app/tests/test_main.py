@@ -1,8 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from inference_api.config import Settings
 from inference_api.main import app
-
 
 client = TestClient(app)
 
@@ -37,7 +37,7 @@ def test_metrics_exposes_request_and_latency_metrics() -> None:
     assert 'status="4xx"' in response.text
 
 
-def test_settings_read_environment_variables(monkeypatch) -> None:
+def test_settings_read_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_NAME", "Test API")
     monkeypatch.setenv("APP_VERSION", "2.0")
 

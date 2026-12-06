@@ -8,3 +8,5 @@ htmlcov
 tests
 docs
 README.md
+.mypy_cache
+.ruff_cache

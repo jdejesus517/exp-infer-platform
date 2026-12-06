@@ -14,7 +14,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2",
+    "mypy>=2.4.1",
     "pytest",
+    "ruff>=0.17.6",
 ]
 
 [build-system]
@@ -23,3 +25,20 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort (import ordering)
+    "B",     # flake8-bugbear (likely bugs)
+    "UP",    # pyupgrade (modern syntax for the target Python)
+    "SIM",   # flake8-simplify
+    "ASYNC", # flake8-async (blocking calls in async code)
+    "RUF",   # Ruff-specific rules
+]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]

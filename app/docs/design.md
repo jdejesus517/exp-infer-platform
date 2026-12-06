@@ -46,7 +46,9 @@ is required; values are read from the process environment.
 
 From the `app/` directory, run `uv sync` to create the virtualenv from
 `uv.lock`, then `uv run uvicorn inference_api.main:app --host 0.0.0.0 --port 8000`.
-Run the tests with `uv run pytest`.
+Run the tests with `uv run pytest`, lint and format with Ruff
+(`uv run ruff check .`, `uv run ruff format .`), and type-check with
+`uv run mypy src tests` (strict mode with the Pydantic plugin).
 
 Build the image from the repository root with `docker build -t inference-api app/`
 and run it with `docker run --rm -p 8000:8000 inference-api`. The container
