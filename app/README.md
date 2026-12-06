@@ -20,13 +20,26 @@ Settings are read from environment variables:
 | `APP_NAME` | `LLM Inference API` | FastAPI application title |
 | `APP_VERSION` | `0.1.0` | FastAPI application version |
 
+## Dependencies
+
+Dependencies are managed with [uv](https://docs.astral.sh/uv/):
+
+- `pyproject.toml` declares runtime dependencies, plus test tools (`pytest`,
+  and `httpx2` for FastAPI's `TestClient`) in the `dev` group.
+- `uv.lock` pins exact versions of everything. Commit it.
+- `.python-version` pins Python 3.14, the same version as the Docker image.
+
+To add or change a dependency, use `uv add <pkg>` (or `uv add --dev <pkg>`),
+which updates both files. If you edit `pyproject.toml` by hand, run `uv lock`
+afterwards; the Docker build fails if `uv.lock` is out of date.
+
 ## Run locally
 
 All commands below are run from this directory (`app/`):
 
 ```sh
-pip install -r requirements.txt
-uvicorn src.main:app --host 0.0.0.0 --port 8000
+uv sync                     # create .venv with runtime + dev dependencies
+uv run uvicorn inference_api.main:app --host 0.0.0.0 --port 8000
 ```
 
 Visit `http://localhost:8000/docs` for the interactive API documentation.
@@ -34,7 +47,7 @@ Visit `http://localhost:8000/docs` for the interactive API documentation.
 Run tests with:
 
 ```sh
-pytest
+uv run pytest
 ```
 
 ## Run with Docker
@@ -46,7 +59,9 @@ docker build -t inference-api app/
 docker run --rm -p 8000:8000 inference-api
 ```
 
-The image uses a slim Python base and runs Uvicorn as a non-root user.
+The build installs dependencies from `uv.lock` (without dev tools) in a build
+stage, then copies only the virtualenv into a slim Python 3.14 runtime image,
+which runs Uvicorn as a non-root user.
 
 See [the design doc](docs/design.md) for the architecture and implementation
 notes.

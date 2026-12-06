@@ -11,16 +11,22 @@ call a model or persist data.
 The service is self-contained under `app/` in the monorepo; all paths below are
 relative to the repository root.
 
-- `app/src/main.py` defines the FastAPI application, request/response schemas,
-  routes, and Prometheus instrumentation.
-- `app/src/config.py` loads service metadata from environment variables using
-  the `APP_` prefix.
-- `app/tests/` contains endpoint and metrics tests.
-- `app/requirements.txt` lists runtime and test dependencies.
-- `app/Dockerfile` builds a Python slim image and runs the service as an
-  unprivileged user, using `app/` as the build context (with `app/.dockerignore`
-  excluding tests and docs). It copies `app/src` to the image's `app` package so the requested
-  `uvicorn app.main:app` command resolves.
+- `app/src/inference_api/` is the service package (src layout).
+  - `main.py` defines the FastAPI application, request/response schemas,
+    routes, and Prometheus instrumentation.
+  - `config.py` loads service metadata from environment variables using the
+    `APP_` prefix.
+- `app/tests/` contains endpoint and metrics tests. They import the installed
+  `inference_api` package, the same way the container runs it.
+- `app/pyproject.toml` declares runtime dependencies and a `dev` dependency
+  group for test tools, and holds the pytest configuration. `app/uv.lock` pins
+  every package version; `app/.python-version` pins Python 3.14.
+- `app/Dockerfile` is a two-stage build using `app/` as the build context
+  (`app/.dockerignore` excludes tests and docs). The build stage installs
+  dependencies with `uv sync --locked --no-dev`, in a cached layer separate
+  from the source, then installs the package itself. The runtime stage is a
+  clean `python:3.14-slim` image containing only the virtualenv, with no uv or
+  source tree, and runs as an unprivileged user.
 
 ## API
 
@@ -38,14 +44,18 @@ is required; values are read from the process environment.
 
 ## Local development and deployment
 
-From the `app/` directory, install dependencies with
-`pip install -r requirements.txt`, then run
-`uvicorn src.main:app --host 0.0.0.0 --port 8000`. Run the tests with `pytest`
-(`app/pytest.ini` puts `app/` on the import path).
+From the `app/` directory, run `uv sync` to create the virtualenv from
+`uv.lock`, then `uv run uvicorn inference_api.main:app --host 0.0.0.0 --port 8000`.
+Run the tests with `uv run pytest`.
 
 Build the image from the repository root with `docker build -t inference-api app/`
 and run it with `docker run --rm -p 8000:8000 inference-api`. The container
-starts with `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+starts with `uvicorn inference_api.main:app --host 0.0.0.0 --port 8000`, so
+the module path is the same locally and in the image.
+
+Because the Dockerfile uses `uv sync --locked`, the build fails if
+`pyproject.toml` has changed without `uv.lock` being regenerated. Local runs,
+CI, and the image therefore always use the same pinned dependency versions.
 
 ## Future model integration
 

@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from src.config import Settings
-from src.main import app
+from inference_api.config import Settings
+from inference_api.main import app
 
 
 client = TestClient(app)
