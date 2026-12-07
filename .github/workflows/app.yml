@@ -1,6 +1,7 @@
 # CI for the inference API in app/.
-# Runs only when app/ or this workflow changes. Each component in the repo gets
-# its own workflow with its own paths filter.
+# Runs only when app/ or this workflow changes, ignoring Markdown-only changes
+# in app/. Each component in the repo gets its own workflow with its own paths
+# filter.
 name: app
 
 on:
@@ -8,10 +9,12 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "!app/**/*.md" # docs-only changes don't need CI; must follow app/**
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
+      - "!app/**/*.md" # docs-only changes don't need CI; must follow app/**
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
