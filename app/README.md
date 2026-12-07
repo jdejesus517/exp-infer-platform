@@ -66,9 +66,11 @@ uv run pytest
   `ids=[...]`, and group related tests in a `Test...` class so names stay short.
   If a test needs a very long name, it's probably checking too much; split it.
 - **Prometheus metrics are global.** The `/metrics` registry is shared by every
-  test in the session, so counts depend on what ran earlier. Metrics tests make
-  the requests they need themselves and check that series exist, not exact
-  values.
+  test in the session, so absolute counts depend on what ran earlier. Metrics
+  tests read `/metrics` before and after making their own requests, and assert
+  the exact increase. Don't assert absolute values, and don't only check that a
+  series exists: other tests create the same series, and a metric's `# HELP`
+  line appears even before anything is recorded.
 
 ## Linting, formatting, and type checks
 
