@@ -14,14 +14,15 @@ evaluation.
 flowchart LR
     client([Client]) --> app[Inference API<br/>FastAPI]
     app -.-> llm[(LLM<br/>planned)]
-    prom[(Prometheus)] -- scrapes /metrics --> app
+    prom[(Prometheus<br/>planned)] -. scrapes /metrics .-> app
     prom -. scrapes .-> exporter[Exporter<br/>planned]
     grafana[Grafana dashboards<br/>planned] -.-> prom
     mcp[MCP server<br/>planned] -. queries .-> prom
     agent([LLM / agent]) -.-> mcp
 ```
 
-Solid lines exist today; dotted lines are planned.
+Solid lines exist today; dotted lines are planned. The API already serves
+Prometheus metrics at `/metrics`, but nothing scrapes them yet.
 
 ## Components
 
