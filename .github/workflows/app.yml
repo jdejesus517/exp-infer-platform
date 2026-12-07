@@ -1,0 +1,97 @@
+# CI for the inference API in app/.
+# Runs only when app/ or this workflow changes. Each component in the repo gets
+# its own workflow with its own paths filter.
+name: app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run. Runs on main are
+# never cancelled, so every commit there gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  checks:
+    name: Lint, type-check, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.13.6" # keep in step with app/Dockerfile and uv_build
+          working-directory: app
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      # Python 3.14 comes from app/.python-version.
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check --output-format=github .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Type-check
+        run: uv run mypy src tests
+
+      - name: Test
+        run: uv run pytest
+
+  docker:
+    name: Build and smoke-test image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: app
+          load: true
+          push: false
+          tags: inference-api:ci
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+
+      - name: Smoke-test container
+        run: |
+          docker run -d --name inference-api -p 8000:8000 inference-api:ci
+          for _ in $(seq 1 30); do
+            if curl -sf localhost:8000/health; then
+              echo
+              curl -sf -X POST localhost:8000/predict \
+                -H 'content-type: application/json' -d '{"prompt": "ci"}'
+              echo
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container did not become healthy" >&2
+          docker logs inference-api
+          exit 1

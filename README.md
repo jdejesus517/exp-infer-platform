@@ -35,7 +35,7 @@ Solid lines exist today; dotted lines are planned.
 | `pipeline/` | Data and batch pipeline | Planned |
 | `charts/` | Helm charts for deploying to Kubernetes | Planned |
 | `infra/terraform/` | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
-| `.github/workflows/` | CI workflows | Planned |
+| [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` workflow in place |
 
 ## Quick start
 
@@ -67,6 +67,10 @@ This is a monorepo, and each component is self-contained in its own folder:
   and `uv.lock`, so each can upgrade on its own schedule.
 - **Its own docs.** Each component has a `README.md`, and design notes go in its
   `docs/` folder.
+- **Its own CI.** Each component has a workflow at
+  `.github/workflows/<component>.yml` whose `paths` filter lists the component's
+  folder and the workflow file itself, so CI only runs for what changed. A
+  change to only `exporter/`, for example, doesn't run the `app` workflow.
 
 Python components share the same tooling:
 
