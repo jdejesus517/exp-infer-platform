@@ -59,6 +59,11 @@ uv run ruff format .         # format
 uv run mypy src tests        # type-check (strict mode, Pydantic plugin)
 ```
 
+Code in `src/` uses [Google-style docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings),
+enforced by Ruff's `D` rules (tests are exempt). Route docstrings and
+`Field(description=...)` text appear in the generated API docs at `/docs`, so
+write them for API users.
+
 ## Run with Docker
 
 This directory is the Docker build context. From the repository root:

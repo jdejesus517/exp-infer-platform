@@ -37,7 +37,15 @@ select = [
     "SIM",   # flake8-simplify
     "ASYNC", # flake8-async (blocking calls in async code)
     "RUF",   # Ruff-specific rules
+    "D",     # pydocstyle (docstrings)
 ]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test names describe what they check; docstrings there would be noise.
+"tests/**" = ["D"]
 
 [tool.mypy]
 strict = true
