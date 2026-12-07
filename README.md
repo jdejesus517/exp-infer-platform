@@ -18,14 +18,20 @@ flowchart LR
     client([Client]) --> app[Inference API<br/>FastAPI]
     app -.-> llm[(LLM<br/>planned)]
     prom[(Prometheus<br/>planned)] -. scrapes /metrics .-> app
-    prom -. scrapes .-> exporter[Exporter<br/>planned]
+    prom -. scrapes .-> exporter[GPU exporter<br/>planned]
     grafana[Grafana dashboards<br/>planned] -.-> prom
     mcp[MCP server<br/>planned] -. queries .-> prom
     agent([LLM / agent]) -.-> mcp
+
+    kafka[(Kafka<br/>planned)] -. documents .-> pipeline[RAG pipeline<br/>embeddings, planned]
+    pipeline -. writes .-> vstore[(Vector store<br/>planned)]
+    app -. retrieves context .-> vstore
 ```
 
 Solid lines exist today; dotted lines are planned. The API already serves
-Prometheus metrics at `/metrics`, but nothing scrapes them yet.
+Prometheus metrics at `/metrics`, but nothing scrapes them yet. The RAG path
+shows retrieval from the inference API, but where retrieval happens is still
+an open question (see [`pipeline/`](pipeline/)).
 
 ## Components
 
@@ -33,10 +39,10 @@ Prometheus metrics at `/metrics`, but nothing scrapes them yet.
 | --- | --- | --- |
 | [`app/`](app/) | FastAPI inference service: `/health`, `/predict`, and Prometheus `/metrics` | Working stub |
 | [`mcp-server/`](mcp-server/) | MCP server that exposes the platform's metrics to an LLM | Planned |
-| [`exporter/`](exporter/) | Custom Prometheus exporter (e.g. GPU or model metrics) | Planned |
+| [`exporter/`](exporter/) | Prometheus exporter in Go publishing GPU metrics, used to work out cost per million tokens | Planned (stretch goal) |
 | [`dashboards/`](dashboards/) | Grafana dashboards for the platform's metrics | Planned |
 | [`evals/`](evals/) | LLM evaluation suites for quality and regressions | Planned |
-| [`pipeline/`](pipeline/) | Data and batch pipeline | Planned |
+| [`pipeline/`](pipeline/) | RAG ingestion: Kafka → embeddings → vector store | Planned (week 9) |
 | [`charts/`](charts/) | Helm charts for deploying to Kubernetes | Planned |
 | [`infra/terraform/`](infra/terraform/) | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
 | [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` workflow in place |
