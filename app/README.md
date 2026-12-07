@@ -50,6 +50,28 @@ Run tests with:
 uv run pytest
 ```
 
+## Testing conventions
+
+- **Each test stands alone.** It must pass when run by itself
+  (`uv run pytest tests/test_main.py::test_name`) or in any order. Never rely
+  on state left behind by another test.
+- **The name says what is checked:** the behavior, the condition, and the
+  expected result, such as `test_predict_requires_prompt`. pytest prints names
+  in failure output, so a failing test should explain itself from its name.
+- **A docstring says why,** when the name can't: the scenario, why these inputs,
+  the bug it guards against (link the issue), or non-obvious setup. Skip
+  docstrings that only restate the name. Ruff doesn't require docstrings in
+  `tests/`, because it can only check that one exists, not that it's useful.
+- **Name cases and groups.** Give parametrized cases readable labels with
+  `ids=[...]`, and group related tests in a `Test...` class so names stay short.
+  If a test needs a very long name, it's probably checking too much; split it.
+- **Prometheus metrics are global.** The `/metrics` registry is shared by every
+  test in the session, so counts depend on what ran earlier. Metrics tests make
+  the requests they need themselves and check that series exist, not exact
+  values.
+
+## Linting, formatting, and type checks
+
 Lint, format, and type-check with [Ruff](https://docs.astral.sh/ruff/) and
 [mypy](https://mypy.readthedocs.io/) (both configured in `pyproject.toml`):
 
@@ -60,7 +82,8 @@ uv run mypy src tests        # type-check (strict mode, Pydantic plugin)
 ```
 
 Code in `src/` uses [Google-style docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings),
-enforced by Ruff's `D` rules (tests are exempt). Route docstrings and
+enforced by Ruff's `D` rules. Tests follow the [testing conventions](#testing-conventions)
+instead. Route docstrings and
 `Field(description=...)` text appear in the generated API docs at `/docs`, so
 write them for API users.
 

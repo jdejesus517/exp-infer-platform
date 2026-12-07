@@ -27,14 +27,29 @@ def test_predict_requires_prompt() -> None:
     assert response.status_code == 422
 
 
-def test_metrics_exposes_request_and_latency_metrics() -> None:
+def test_metrics_record_request_count_latency_and_errors() -> None:
+    """Requests, including failed ones, show up in the Prometheus output.
+
+    The instrumentator's metrics live in a process-global registry that every
+    test in the session writes to, so counts depend on what ran before. This
+    test makes its own successful and failing requests and only checks that
+    the expected series exist, never their exact values.
+    """
     client.get("/health")
+    client.post("/predict", json={})  # 422: recorded as a 4xx error
+
     response = client.get("/metrics")
 
     assert response.status_code == 200
-    assert "http_requests_total" in response.text
     assert "http_request_duration_seconds" in response.text
-    assert 'status="4xx"' in response.text
+    assert (
+        'http_requests_total{handler="/health",method="GET",status="2xx"}'
+        in response.text
+    )
+    assert (
+        'http_requests_total{handler="/predict",method="POST",status="4xx"}'
+        in response.text
+    )
 
 
 def test_settings_read_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
