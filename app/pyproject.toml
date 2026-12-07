@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "httpx2",
     "mypy>=2.4.1",
+    "prometheus-client>=0.26.0",
     "pytest",
     "ruff>=0.17.6",
 ]
