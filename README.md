@@ -1,0 +1,82 @@
+# exp-infer-platform
+
+A learning project: building the pieces of an LLM inference platform end to
+end, from the API in front of the model to deployment, observability, and
+evaluation.
+
+> **Status:** early. The inference API (`app/`) runs, with a stubbed `/predict`
+> that echoes its input. The other components are planned and their folders
+> are placeholders.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client([Client]) --> app[Inference API<br/>FastAPI]
+    app -.-> llm[(LLM<br/>planned)]
+    prom[(Prometheus)] -- scrapes /metrics --> app
+    prom -. scrapes .-> exporter[Exporter<br/>planned]
+    grafana[Grafana dashboards<br/>planned] -.-> prom
+    mcp[MCP server<br/>planned] -. queries .-> prom
+    agent([LLM / agent]) -.-> mcp
+```
+
+Solid lines exist today; dotted lines are planned.
+
+## Components
+
+| Folder | What it is | Status |
+| --- | --- | --- |
+| [`app/`](app/) | FastAPI inference service: `/health`, `/predict`, and Prometheus `/metrics` | Working stub |
+| `mcp-server/` | MCP server that exposes the platform's metrics to an LLM | Planned |
+| `exporter/` | Custom Prometheus exporter (e.g. GPU or model metrics) | Planned |
+| `dashboards/` | Grafana dashboards for the platform's metrics | Planned |
+| `evals/` | LLM evaluation suites for quality and regressions | Planned |
+| `pipeline/` | Data and batch pipeline | Planned |
+| `charts/` | Helm charts for deploying to Kubernetes | Planned |
+| `infra/terraform/` | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
+| `.github/workflows/` | CI workflows | Planned |
+
+## Quick start
+
+Run the inference API in Docker from the repository root:
+
+```sh
+docker build -t inference-api app/
+docker run --rm -p 8000:8000 inference-api
+```
+
+Then open <http://localhost:8000/docs> for the interactive API docs, or try:
+
+```sh
+curl localhost:8000/health
+curl -X POST localhost:8000/predict -H 'content-type: application/json' -d '{"prompt": "hello"}'
+curl localhost:8000/metrics
+```
+
+For local development (tests, linting, type checks), see
+[`app/README.md`](app/README.md).
+
+## Repository conventions
+
+This is a monorepo, and each component is self-contained in its own folder:
+
+- **Its own build.** A component's `Dockerfile` and `.dockerignore` live in its
+  folder, which is the Docker build context (`docker build <folder>/`).
+- **Its own dependencies.** Python components have their own `pyproject.toml`
+  and `uv.lock`, so each can upgrade on its own schedule.
+- **Its own docs.** Each component has a `README.md`, and design notes go in its
+  `docs/` folder.
+
+Python components share the same tooling:
+
+- [uv](https://docs.astral.sh/uv/) for dependencies, with a committed lockfile
+  that Docker builds install from (`uv sync --locked`).
+- [Ruff](https://docs.astral.sh/ruff/) for linting and formatting, including
+  Google-style docstrings.
+- [mypy](https://mypy.readthedocs.io/) in strict mode for type checking.
+- [pytest](https://docs.pytest.org/), with tests that pass alone and in any order.
+
+## License
+
+[MIT](LICENSE)
