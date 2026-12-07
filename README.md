@@ -1,5 +1,8 @@
 # exp-infer-platform
 
+[![app CI](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml/badge.svg?branch=main)](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml?query=branch%3Amain)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A learning project: building the pieces of an LLM inference platform end to
 end, from the API in front of the model to deployment, observability, and
 evaluation.
@@ -72,6 +75,10 @@ This is a monorepo, and each component is self-contained in its own folder:
   `.github/workflows/<component>.yml` whose `paths` filter lists the component's
   folder and the workflow file itself, so CI only runs for what changed. A
   change to only `exporter/`, for example, doesn't run the `app` workflow.
+  Markdown-only changes inside a component are excluded too
+  (`!<component>/**/*.md`). Add
+  the new workflow's status badge to the top of this README and the
+  component's README.
 
 Python components share the same tooling:
 

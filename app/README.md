@@ -1,5 +1,7 @@
 # FastAPI Inference Service
 
+[![app CI](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml/badge.svg?branch=main)](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml?query=branch%3Amain)
+
 Minimal FastAPI service scaffold for a future LLM integration. The prediction
 endpoint currently echoes the submitted prompt.
 
