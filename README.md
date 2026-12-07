@@ -28,13 +28,13 @@ Solid lines exist today; dotted lines are planned.
 | Folder | What it is | Status |
 | --- | --- | --- |
 | [`app/`](app/) | FastAPI inference service: `/health`, `/predict`, and Prometheus `/metrics` | Working stub |
-| `mcp-server/` | MCP server that exposes the platform's metrics to an LLM | Planned |
-| `exporter/` | Custom Prometheus exporter (e.g. GPU or model metrics) | Planned |
-| `dashboards/` | Grafana dashboards for the platform's metrics | Planned |
-| `evals/` | LLM evaluation suites for quality and regressions | Planned |
-| `pipeline/` | Data and batch pipeline | Planned |
-| `charts/` | Helm charts for deploying to Kubernetes | Planned |
-| `infra/terraform/` | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
+| [`mcp-server/`](mcp-server/) | MCP server that exposes the platform's metrics to an LLM | Planned |
+| [`exporter/`](exporter/) | Custom Prometheus exporter (e.g. GPU or model metrics) | Planned |
+| [`dashboards/`](dashboards/) | Grafana dashboards for the platform's metrics | Planned |
+| [`evals/`](evals/) | LLM evaluation suites for quality and regressions | Planned |
+| [`pipeline/`](pipeline/) | Data and batch pipeline | Planned |
+| [`charts/`](charts/) | Helm charts for deploying to Kubernetes | Planned |
+| [`infra/terraform/`](infra/terraform/) | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
 | [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` workflow in place |
 
 ## Quick start
