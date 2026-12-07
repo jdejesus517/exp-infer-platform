@@ -4,6 +4,9 @@ Helm charts for deploying the platform's services to Kubernetes.
 
 > **Status:** planned. Nothing is implemented yet.
 
+The first chart, for the inference API on a local kind cluster, is planned in
+[docs/deploy-inference-api-plan.md](docs/deploy-inference-api-plan.md).
+
 ## Planned scope
 
 - A chart for the inference API ([`app/`](../app/)), covering the deployment,
