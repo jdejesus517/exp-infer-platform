@@ -49,6 +49,14 @@ securityContext:
   capabilities:
     drop: [ALL]
 
+# Graceful shutdown. When a pod is stopped, Kubernetes removes it from the
+# Service and signals the app at the same time, but the removal takes a moment
+# to reach every node; requests sent to the pod in that gap fail. Sleeping
+# before the signal keeps the pod serving until no new traffic is sent to it.
+preStopSleepSeconds: 5
+# Must exceed preStopSleepSeconds plus the time to finish in-flight requests.
+terminationGracePeriodSeconds: 30
+
 readinessProbe:
   httpGet:
     path: /health

@@ -95,6 +95,12 @@ kubectl's context becomes `kind-infer-platform`.
     `whenUnsatisfiable: ScheduleAnyway` (a preference, not a rule), so both
     pods can still run on one worker while the other is drained.
   - Readiness and liveness probes on `GET /health`, port 8000.
+  - Graceful shutdown: a 5-second `preStop` sleep and a 30-second termination
+    grace period. Kubernetes removes a stopping pod from the Service and
+    signals it at the same time, and the removal takes a moment to reach
+    every node; without the sleep, step 6 measured 3 of 181 requests failing
+    during a rolling update. With it, every rollout, drain, and pod deletion
+    ran with no failed requests.
   - Resources: requests `cpu: 100m`, `memory: 128Mi`; limit `memory: 256Mi`.
     No CPU limit, so the API isn't throttled while the node has spare CPU.
   - Security context: `runAsNonRoot: true`, `runAsUser: 10001`,
