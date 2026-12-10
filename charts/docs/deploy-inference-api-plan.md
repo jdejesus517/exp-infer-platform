@@ -1,5 +1,9 @@
 # Plan: deploy the inference API to Kubernetes
 
+> **Status:** done (December 2026). All eight steps are complete; how to use
+> the result is in the [charts README](../README.md). Follow-up work is under
+> [Later](#later).
+
 **Goal:** run the inference API ([`app/`](../../app/)) on a local Kubernetes
 cluster, installed from a Helm chart in this repo, with health probes,
 resource limits, and a hardened security context, and reachable at

@@ -1,6 +1,7 @@
 # exp-infer-platform
 
 [![app CI](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml/badge.svg?branch=main)](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/app.yml?query=branch%3Amain)
+[![charts CI](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/charts.yml/badge.svg?branch=main)](https://github.com/jdejesus517/exp-infer-platform/actions/workflows/charts.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A learning project: building the pieces of an LLM inference platform end to
@@ -8,8 +9,9 @@ end, from the API in front of the model to deployment, observability, and
 evaluation.
 
 > **Status:** early. The inference API (`app/`) runs, with a stubbed `/predict`
-> that echoes its input. The other components are planned and their folders
-> are placeholders.
+> that echoes its input, and deploys to a local Kubernetes cluster (kind) with
+> its Helm chart (`charts/`). The other components are planned and their
+> folders are placeholders.
 
 ## Architecture
 
@@ -43,9 +45,10 @@ an open question (see [`pipeline/`](pipeline/)).
 | [`dashboards/`](dashboards/) | Grafana dashboards for the platform's metrics | Planned |
 | [`evals/`](evals/) | LLM evaluation suites for quality and regressions | Planned |
 | [`pipeline/`](pipeline/) | RAG ingestion: Kafka → embeddings → vector store | Planned (week 9) |
-| [`charts/`](charts/) | Helm charts for deploying to Kubernetes | Planned |
+| [`charts/`](charts/) | Helm charts for deploying to Kubernetes | `inference-api` chart working on local kind |
+| [`infra/kind/`](infra/kind/) | Local Kubernetes cluster config: 1 control plane, 2 workers | Working |
 | [`infra/terraform/`](infra/terraform/) | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
-| [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` workflow in place |
+| [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` and `charts` workflows in place |
 
 ## Quick start
 
@@ -65,7 +68,8 @@ curl localhost:8000/metrics
 ```
 
 For local development (tests, linting, type checks), see
-[`app/README.md`](app/README.md).
+[`app/README.md`](app/README.md). To run it on a local Kubernetes cluster
+instead, see [`charts/README.md`](charts/README.md).
 
 ## Repository conventions
 
