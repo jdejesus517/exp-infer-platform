@@ -1,0 +1,71 @@
+# Defaults for the inference API chart. These suit any cluster; local kind
+# overrides are in values-kind.yaml.
+
+# Override the chart name, or the full resource name, used in resource names.
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+image:
+  # A registry path in a real cluster; the bare name works with `kind load`.
+  repository: inference-api
+  # Defaults to the chart's appVersion. Never use only "latest": Kubernetes
+  # always tries to pull it from a registry.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Passed to the app as APP_* environment variables (see app/README.md).
+config:
+  name: LLM Inference API
+  # Defaults to the image tag.
+  version: ""
+
+service:
+  type: ClusterIP
+  port: 8000
+  # Only used when type is NodePort; empty lets Kubernetes pick one.
+  nodePort: null
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    # No CPU limit, so the API isn't throttled while the node has spare CPU.
+    memory: 256Mi
+
+# The image runs as UID/GID 10001 (see app/Dockerfile).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 5
+  failureThreshold: 3
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  failureThreshold: 3
+
+# Spread replicas across nodes. ScheduleAnyway makes it a preference, so pods
+# still schedule when only one node is available (for example during a drain).
+topologySpread:
+  enabled: true
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway

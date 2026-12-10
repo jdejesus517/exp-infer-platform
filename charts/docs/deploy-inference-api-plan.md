@@ -99,8 +99,12 @@ kubectl's context becomes `kind-infer-platform`.
     No CPU limit, so the API isn't throttled while the node has spare CPU.
   - Security context: `runAsNonRoot: true`, `runAsUser: 10001`,
     `runAsGroup: 10001`, `allowPrivilegeEscalation: false`, all capabilities
-    dropped, `readOnlyRootFilesystem: true`. Step 2 confirmed the API runs
-    read-only with no capabilities, so no writable `emptyDir` is needed.
+    dropped, `readOnlyRootFilesystem: true`, `seccompProfile: RuntimeDefault`.
+    Step 2 confirmed the API runs read-only with no capabilities, so no
+    writable `emptyDir` is needed. Together these meet Kubernetes' strictest
+    built-in Pod Security level, "restricted".
+  - `automountServiceAccountToken: false`: the API never calls the
+    Kubernetes API, so its pods get no credentials for it.
   - `APP_NAME` and `APP_VERSION` set from chart values.
   - `imagePullPolicy: IfNotPresent`.
 - **Service:** `ClusterIP` by default; `values-kind.yaml` switches it to

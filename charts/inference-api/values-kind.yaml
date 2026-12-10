@@ -1,0 +1,11 @@
+# Overrides for the local kind cluster (infra/kind/cluster.yaml).
+#   helm upgrade --install inference-api charts/inference-api \
+#     -f charts/inference-api/values-kind.yaml --wait
+
+# The image is loaded into the cluster with `kind load docker-image`, so no
+# registry is involved; IfNotPresent (the default) uses the loaded copy.
+
+service:
+  type: NodePort
+  # kind maps host 127.0.0.1:8000 to this port on the control-plane node.
+  nodePort: 30080

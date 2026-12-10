@@ -1,0 +1,16 @@
+The inference API is deployed as {{ include "inference-api.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Check the pods:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -o wide
+
+{{- if eq .Values.service.type "NodePort" }}
+
+Reach it on NodePort {{ .Values.service.nodePort | default "(assigned by Kubernetes)" }}.
+On the local kind cluster (infra/kind/cluster.yaml), that's:
+  curl http://localhost:8000/health
+{{- else }}
+
+Reach it with a port-forward:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "inference-api.fullname" . }} 8000:{{ .Values.service.port }}
+  curl http://localhost:8000/health
+{{- end }}
