@@ -30,12 +30,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/service/.venv/bin:$PATH"
 
-RUN groupadd --system app && useradd --system --gid app --no-create-home app
+# Fixed numeric IDs: Kubernetes' runAsNonRoot check can only verify a numeric
+# USER, and the Helm chart sets runAsUser/runAsGroup to the same values.
+ARG APP_UID=10001
+ARG APP_GID=10001
+RUN groupadd --system --gid "${APP_GID}" app \
+    && useradd --system --uid "${APP_UID}" --gid app --no-create-home app
 
 COPY --from=builder /service/.venv /service/.venv
 
 WORKDIR /service
-USER app
+USER ${APP_UID}:${APP_GID}
 
 EXPOSE 8000
 

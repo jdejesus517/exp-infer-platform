@@ -102,7 +102,9 @@ docker run --rm -p 8000:8000 inference-api
 
 The build installs dependencies from `uv.lock` (without dev tools) in a build
 stage, then copies only the virtualenv into a slim Python 3.14 runtime image,
-which runs Uvicorn as a non-root user.
+which runs Uvicorn as the non-root user `app` with the fixed ID `10001:10001`.
+The container also runs with a read-only root filesystem and no Linux
+capabilities, which is how Kubernetes will run it; CI checks both.
 
 See [the design doc](docs/design.md) for the architecture and implementation
 notes.

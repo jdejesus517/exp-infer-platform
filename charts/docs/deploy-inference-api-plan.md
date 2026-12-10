@@ -84,9 +84,9 @@ kind create cluster --name infer-platform --config infra/kind/cluster.yaml
   - Resources: requests `cpu: 100m`, `memory: 128Mi`; limit `memory: 256Mi`.
     No CPU limit, so the API isn't throttled while the node has spare CPU.
   - Security context: `runAsNonRoot: true`, `runAsUser: 10001`,
-    `allowPrivilegeEscalation: false`, all capabilities dropped,
-    `readOnlyRootFilesystem: true` (check uvicorn starts with it; add an
-    `emptyDir` at `/tmp` if anything needs to write).
+    `runAsGroup: 10001`, `allowPrivilegeEscalation: false`, all capabilities
+    dropped, `readOnlyRootFilesystem: true`. Step 2 confirmed the API runs
+    read-only with no capabilities, so no writable `emptyDir` is needed.
   - `APP_NAME` and `APP_VERSION` set from chart values.
   - `imagePullPolicy: IfNotPresent`.
 - **Service:** `ClusterIP` by default; `values-kind.yaml` switches it to

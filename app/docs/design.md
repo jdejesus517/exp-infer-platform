@@ -26,7 +26,11 @@ relative to the repository root.
   dependencies with `uv sync --locked --no-dev`, in a cached layer separate
   from the source, then installs the package itself. The runtime stage is a
   clean `python:3.14-slim` image containing only the virtualenv, with no uv or
-  source tree, and runs as an unprivileged user.
+  source tree, and runs as an unprivileged user with a fixed numeric ID
+  (`USER 10001:10001`). Kubernetes' `runAsNonRoot` check can only verify a
+  numeric user, so CI fails if `USER` is ever set by name or to root. The
+  service writes nothing to disk, so it runs with a read-only root filesystem
+  and no Linux capabilities; the CI smoke test runs the container that way.
 
 ## API
 

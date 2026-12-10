@@ -83,9 +83,23 @@ jobs:
           cache-from: type=gha,scope=app
           cache-to: type=gha,mode=max,scope=app
 
+      # Kubernetes' runAsNonRoot can only verify a numeric, non-zero USER.
+      - name: Check image runs as a numeric non-root user
+        run: |
+          user=$(docker inspect --format '{{.Config.User}}' inference-api:ci)
+          echo "Image user: ${user}"
+          if [[ ! "${user}" =~ ^[1-9][0-9]*(:[0-9]+)?$ ]]; then
+            echo "USER must be a numeric, non-root UID (for example 10001:10001)" >&2
+            exit 1
+          fi
+
+      # Same restrictions the Helm chart applies: read-only root filesystem,
+      # no capabilities, no privilege escalation.
       - name: Smoke-test container
         run: |
-          docker run -d --name inference-api -p 8000:8000 inference-api:ci
+          docker run -d --name inference-api -p 8000:8000 \
+            --read-only --cap-drop ALL --security-opt no-new-privileges \
+            inference-api:ci
           for _ in $(seq 1 30); do
             if curl -sf localhost:8000/health; then
               echo
