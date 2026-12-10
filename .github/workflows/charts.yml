@@ -1,0 +1,185 @@
+# CI for the Helm charts in charts/.
+# Runs when a chart, the app it deploys, the kind cluster config, or this
+# workflow changes, ignoring Markdown-only changes. A change to the app can
+# break the deployment, so app/ is included.
+name: charts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - "!charts/**/*.md" # docs-only changes don't need CI; must follow charts/**
+      - "app/**"
+      - "!app/**/*.md"
+      - "infra/kind/**"
+      - "!infra/kind/**/*.md"
+      - ".github/workflows/charts.yml"
+  pull_request:
+    paths:
+      - "charts/**"
+      - "!charts/**/*.md" # docs-only changes don't need CI; must follow charts/**
+      - "app/**"
+      - "!app/**/*.md"
+      - "infra/kind/**"
+      - "!infra/kind/**/*.md"
+      - ".github/workflows/charts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run. Runs on main are
+# never cancelled, so every commit there gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CHART: charts/inference-api
+  KIND_VALUES: charts/inference-api/values-kind.yaml
+  RELEASE: inference-api
+  NAMESPACE: inference-api
+  IMAGE_TAG: ci
+
+jobs:
+  lint:
+    name: Lint and render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.0 # keep in step with the deployment plan
+
+      - name: Lint
+        run: |
+          helm lint --strict "$CHART"
+          helm lint --strict "$CHART" -f "$KIND_VALUES"
+
+      - name: Render
+        run: |
+          helm template "$RELEASE" "$CHART" > /dev/null
+          helm template "$RELEASE" "$CHART" -f "$KIND_VALUES" > /dev/null
+
+  deploy:
+    name: Deploy to kind and smoke-test
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.0
+
+      # Same cluster as local development: 1 control plane, 2 workers, and
+      # host port 8000 mapped to the API's NodePort.
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          version: v0.33.0
+          kubectl_version: v1.37.3
+          config: infra/kind/cluster.yaml
+          cluster_name: infer-platform
+          wait: 120s
+
+      - name: Build and load image
+        run: |
+          docker build -t "inference-api:${IMAGE_TAG}" app/
+          kind load docker-image "inference-api:${IMAGE_TAG}" --name infer-platform
+
+      # Enforcing the "restricted" Pod Security level makes the install fail if
+      # the chart's security settings ever regress. Enforcement rejects the
+      # pods, not the Deployment, so warn mode is on too: it prints the exact
+      # violation during `helm install` instead of only a timeout.
+      - name: Create namespace enforcing restricted Pod Security
+        run: |
+          kubectl create namespace "$NAMESPACE"
+          kubectl label namespace "$NAMESPACE" \
+            pod-security.kubernetes.io/enforce=restricted \
+            pod-security.kubernetes.io/enforce-version=latest \
+            pod-security.kubernetes.io/warn=restricted \
+            pod-security.kubernetes.io/warn-version=latest
+
+      - name: Install chart
+        run: |
+          helm install "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$KIND_VALUES" \
+            --set image.tag="$IMAGE_TAG" --wait --timeout 3m
+          kubectl get pods -n "$NAMESPACE" -o wide
+
+      - name: Smoke-test endpoints
+        run: |
+          curl -sf localhost:8000/health
+          echo
+          curl -sf -X POST localhost:8000/predict \
+            -H 'content-type: application/json' -d '{"prompt": "ci"}'
+          echo
+          curl -sf localhost:8000/metrics | grep -q '^http_requests_total'
+          echo "/metrics ok"
+
+      - name: Check replicas run on different workers
+        run: |
+          nodes=$(kubectl get pods -n "$NAMESPACE" \
+            -l app.kubernetes.io/instance="$RELEASE" \
+            -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | sort -u)
+          echo "$nodes"
+          if [[ $(wc -l <<< "$nodes") -ne 2 ]]; then
+            echo "Expected the 2 replicas on 2 different nodes" >&2
+            exit 1
+          fi
+
+      # A rolling update must not drop requests (see the preStop sleep in the
+      # chart). The probe fails if any request fails during the rollout.
+      - name: Rolling upgrade without failed requests
+        timeout-minutes: 5
+        run: |
+          stop_file=$(mktemp -u)
+          charts/scripts/probe.sh "$stop_file" &
+          probe=$!
+          sleep 2
+          helm upgrade "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$KIND_VALUES" \
+            --set image.tag="$IMAGE_TAG" --set config.version=ci-upgrade \
+            --wait --timeout 3m
+          # Keep probing until the old pods have fully shut down.
+          until [[ $(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --no-headers | wc -l) -eq 2 ]]; do
+            sleep 1
+          done
+          sleep 2
+          touch "$stop_file"
+          wait "$probe"
+
+      - name: Check the upgrade is served
+        run: |
+          version=$(curl -sf localhost:8000/openapi.json | jq -r .info.version)
+          echo "Served version: ${version}"
+          [[ "$version" == "ci-upgrade" ]]
+
+      - name: Roll back without failed requests
+        timeout-minutes: 5
+        run: |
+          stop_file=$(mktemp -u)
+          charts/scripts/probe.sh "$stop_file" &
+          probe=$!
+          sleep 2
+          helm rollback "$RELEASE" -n "$NAMESPACE" --wait --timeout 3m
+          until [[ $(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --no-headers | wc -l) -eq 2 ]]; do
+            sleep 1
+          done
+          sleep 2
+          touch "$stop_file"
+          wait "$probe"
+          version=$(curl -sf localhost:8000/openapi.json | jq -r .info.version)
+          echo "Served version after rollback: ${version}"
+          [[ "$version" == "$IMAGE_TAG" ]]
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl get all -n "$NAMESPACE" -o wide || true
+          kubectl describe pods -n "$NAMESPACE" || true
+          kubectl logs -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --tail=100 --prefix || true
+          kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp || true

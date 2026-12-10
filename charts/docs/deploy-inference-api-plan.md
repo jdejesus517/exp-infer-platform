@@ -156,11 +156,20 @@ image, or the kind cluster can't be created.
 A `charts` workflow, following the repo's
 [one-workflow-per-component convention](../../README.md#repository-conventions):
 
-- `helm lint`, and render the templates with both values files.
-- Create a kind cluster in GitHub Actions (`helm/kind-action`), build and load
-  the image, install the chart, and run the same smoke test as step 6.
-- Paths filter: `charts/**` **and** `app/**` (ignoring Markdown), because a
-  change to the app can break the deployment too.
+- **`lint` job:** `helm lint --strict` and render the templates, with the
+  default values and with `values-kind.yaml`.
+- **`deploy` job:** create the same 3-node cluster from
+  `infra/kind/cluster.yaml` with `helm/kind-action`, build and load the image,
+  and install the chart into a namespace that *enforces* the "restricted" Pod
+  Security level, so a security regression fails the install. Then check:
+  - `/health`, `/predict`, and `/metrics` through the port mapping;
+  - the 2 replicas run on different workers;
+  - a rolling upgrade and a `helm rollback` each complete with no failed
+    requests, measured by [`charts/scripts/probe.sh`](../scripts/probe.sh)
+    (the step 6 probe, kept in the repo), and serve the expected version.
+- Paths filter: `charts/**`, `app/**`, and `infra/kind/**` (ignoring
+  Markdown), because a change to the app or the cluster config can break the
+  deployment too.
 
 **Done when:** the workflow passes on GitHub, and a change to only another
 component doesn't trigger it.
