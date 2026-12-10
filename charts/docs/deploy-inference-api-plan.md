@@ -41,10 +41,11 @@ Each step ends with a check that shows it's done.
 
 ### 1. Install the tools
 
-Install kind, kubectl, and Helm; see [Install the tools](#install-the-tools).
+Install kind, kubectl, and Helm, and raise the kernel's inotify limits for
+kind; see [Install the tools](#install-the-tools).
 
-**Done when:** `kind version`, `kubectl version --client`, and `helm version`
-print the versions listed under [Check](#check).
+**Done when:** `kind version`, `kubectl version --client`, `helm version`, and
+the `sysctl` check print the values listed under [Check](#check).
 
 ### 2. Make the image Kubernetes-ready
 
@@ -216,10 +217,31 @@ install -m 0755 kind-linux-amd64 ~/.local/bin/kind
 cd - >/dev/null
 ```
 
+### Raise inotify limits
+
+Kubernetes components inside a kind node, such as the kubelet and the container
+runtime, watch many files with the kernel's inotify feature. Ubuntu's defaults
+(65,536 watches and 128 instances per user) are too low for that, and running
+out shows up as confusing pod errors such as "too many open files". Processes in
+kind's node containers run as root, so they count against root's limits on the
+host. These are the values kind recommends in its
+[known issues](https://kind.sigs.k8s.io/docs/user/known-issues/); this makes
+them permanent and applies them right away:
+
+```sh
+sudo tee /etc/sysctl.d/99-kind-inotify.conf >/dev/null <<'SYSCTL'
+# Recommended by kind (https://kind.sigs.k8s.io/docs/user/known-issues/)
+fs.inotify.max_user_watches = 524288
+fs.inotify.max_user_instances = 512
+SYSCTL
+sudo sysctl --system
+```
+
 ### Check
 
 ```sh
 kind version              # v0.33.0
 kubectl version --client  # v1.37.x
 helm version              # v4.x
+sysctl fs.inotify.max_user_watches fs.inotify.max_user_instances  # 524288, 512
 ```
