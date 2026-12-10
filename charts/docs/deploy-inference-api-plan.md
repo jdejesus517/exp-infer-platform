@@ -64,22 +64,36 @@ the existing app CI still passes.
 
 ### 3. Create the cluster
 
-Write `infra/kind/cluster.yaml`: one control-plane node, the pinned node image
-(with its digest), and a port mapping from host port `8000` to container port
-`30080`.
+Write `infra/kind/cluster.yaml` with:
+
+- The cluster name, `infer-platform`, so `kind create` doesn't need `--name`.
+- **1 control-plane node and 2 worker nodes.** Application pods run on the
+  workers (the control plane is tainted against them), so the 2 replicas can
+  land on separate nodes, and draining or losing a node can be tried out.
+- The pinned node image, with its digest, on every node.
+- A port mapping on the control-plane node from `127.0.0.1:8000` on the host to
+  NodePort `30080`. A NodePort is open on every node, so traffic arriving at the
+  control plane still reaches pods on the workers. Binding to `127.0.0.1` keeps
+  the API off the local network.
 
 ```sh
-kind create cluster --name infer-platform --config infra/kind/cluster.yaml
+kind create cluster --config infra/kind/cluster.yaml
 ```
 
-**Done when:** `kubectl get nodes` shows one `Ready` node.
+kubectl's context becomes `kind-infer-platform`.
+
+**Done when:** `kubectl get nodes` shows 3 `Ready` nodes: 1 `control-plane` and
+2 workers.
 
 ### 4. Write the Helm chart
 
 `charts/inference-api/` with:
 
 - **Deployment**
-  - 2 replicas, so restarts and rollouts can be seen without downtime.
+  - 2 replicas, so restarts and rollouts can be seen without downtime, with a
+    topology spread constraint so they run on different worker nodes. Use
+    `whenUnsatisfiable: ScheduleAnyway` (a preference, not a rule), so both
+    pods can still run on one worker while the other is drained.
   - Readiness and liveness probes on `GET /health`, port 8000.
   - Resources: requests `cpu: 100m`, `memory: 128Mi`; limit `memory: 256Mi`.
     No CPU limit, so the API isn't throttled while the node has spare CPU.
@@ -112,6 +126,10 @@ helm upgrade --install inference-api charts/inference-api \
 
 - `curl localhost:8000/health` returns `{"status":"ok"}`.
 - `POST /predict` echoes the prompt, and `/metrics` returns Prometheus metrics.
+- `kubectl get pods -o wide` shows the 2 pods on different worker nodes.
+- Drain one worker (`kubectl drain <node> --ignore-daemonsets`); its pod moves
+  to the other worker and the API keeps answering. Bring it back with
+  `kubectl uncordon <node>`.
 - Delete one pod (`kubectl delete pod <name>`); a replacement starts and the API
   keeps answering throughout.
 - Change a value (for example `APP_VERSION`), run `helm upgrade` again, and
