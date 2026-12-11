@@ -137,10 +137,23 @@ jobs:
           stop_file=$(mktemp -u)
           charts/scripts/probe.sh "$stop_file" &
           probe=$!
+          # Stop the probe even if a check below exits early.
+          trap 'touch "$stop_file"' EXIT
           sleep 2
+          drain_log=$(mktemp)
+          # Redirect rather than pipe through tee: steps run without pipefail,
+          # so a pipe would hide kubectl's exit status.
           if kubectl drain infer-platform-worker infer-platform-worker2 \
-              --ignore-daemonsets --timeout=30s; then
+              --ignore-daemonsets --timeout=30s > "$drain_log" 2>&1; then
+            cat "$drain_log"
             echo "Drain succeeded; the disruption budget didn't hold" >&2
+            exit 1
+          fi
+          cat "$drain_log"
+          # The drain must have failed because of the budget, not some other
+          # error (a missing node, a timeout for another reason, ...).
+          if ! grep -q "Cannot evict pod as it would violate the pod's disruption budget" "$drain_log"; then
+            echo "Drain failed, but not because of the disruption budget" >&2
             exit 1
           fi
           kubectl get pods -n "$NAMESPACE" -o wide
@@ -159,6 +172,8 @@ jobs:
           stop_file=$(mktemp -u)
           charts/scripts/probe.sh "$stop_file" &
           probe=$!
+          # Stop the probe even if a check below exits early.
+          trap 'touch "$stop_file"' EXIT
           sleep 2
           helm upgrade "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$KIND_VALUES" \
             --set image.tag="$IMAGE_TAG" --set config.version=ci-upgrade \
@@ -183,6 +198,8 @@ jobs:
           stop_file=$(mktemp -u)
           charts/scripts/probe.sh "$stop_file" &
           probe=$!
+          # Stop the probe even if a check below exits early.
+          trap 'touch "$stop_file"' EXIT
           sleep 2
           helm rollback "$RELEASE" -n "$NAMESPACE" --wait --timeout 3m
           until [[ $(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --no-headers | wc -l) -eq 2 ]]; do
