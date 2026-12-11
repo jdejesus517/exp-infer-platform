@@ -105,6 +105,7 @@ to NodePort `30080`.
 | `service.type` / `service.nodePort` | `ClusterIP` / none | How the API is exposed |
 | `resources` | 100m CPU and 128Mi requested, 256Mi memory limit | Pod resources; no CPU limit |
 | `preStopSleepSeconds` | `5` | Keeps a stopping pod serving until it's out of rotation, so rollouts don't drop requests |
+| `podDisruptionBudget.maxUnavailable` | `1` | At most 1 pod down at a time during node drains, so a drain never takes every replica |
 
 The pods meet Kubernetes' "restricted" Pod Security level: non-root UID 10001,
 read-only root filesystem, no Linux capabilities, and the default seccomp
@@ -121,6 +122,8 @@ and checks:
 
 - `/health`, `/predict`, and `/metrics` respond;
 - the 2 replicas run on different workers;
+- draining both workers at once leaves one replica serving, because the
+  disruption budget refuses the second eviction;
 - a rolling upgrade and a rollback each finish with no failed requests.
 
 ## Conventions

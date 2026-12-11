@@ -127,6 +127,30 @@ jobs:
             exit 1
           fi
 
+      # Draining both workers at once would take every replica down without
+      # the PodDisruptionBudget. With it, the second eviction is refused (the
+      # evicted pod has nowhere to go), so the drain must time out while one
+      # pod keeps serving.
+      - name: Check the disruption budget keeps a replica up during drains
+        timeout-minutes: 5
+        run: |
+          stop_file=$(mktemp -u)
+          charts/scripts/probe.sh "$stop_file" &
+          probe=$!
+          sleep 2
+          if kubectl drain infer-platform-worker infer-platform-worker2 \
+              --ignore-daemonsets --timeout=30s; then
+            echo "Drain succeeded; the disruption budget didn't hold" >&2
+            exit 1
+          fi
+          kubectl get pods -n "$NAMESPACE" -o wide
+          kubectl uncordon infer-platform-worker infer-platform-worker2
+          kubectl rollout status deployment -n "$NAMESPACE" \
+            -l app.kubernetes.io/instance="$RELEASE" --timeout=2m
+          sleep 2
+          touch "$stop_file"
+          wait "$probe"
+
       # A rolling update must not drop requests (see the preStop sleep in the
       # chart). The probe fails if any request fails during the rollout.
       - name: Rolling upgrade without failed requests

@@ -71,6 +71,14 @@ livenessProbe:
   periodSeconds: 10
   failureThreshold: 3
 
+# Limits voluntary disruptions (node drains, cluster upgrades) to this many
+# pods at a time, so a drain can't take every replica down at once. A number,
+# not minAvailable, so it never blocks a drain outright, even with 1 replica.
+# It doesn't apply to rolling updates, which follow the Deployment's strategy.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
 # Spread replicas across nodes. ScheduleAnyway makes it a preference, so pods
 # still schedule when only one node is available (for example during a drain).
 topologySpread:

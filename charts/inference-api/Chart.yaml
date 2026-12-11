@@ -3,6 +3,6 @@ name: inference-api
 description: FastAPI service that will sit in front of an LLM.
 type: application
 # Version of the chart itself; bump it when the templates or defaults change.
-version: 0.1.1
+version: 0.2.0
 # Version of the app image deployed by default (image.tag falls back to it).
 appVersion: "0.1.0"
