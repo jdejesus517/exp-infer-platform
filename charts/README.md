@@ -28,10 +28,15 @@ section.
 ```sh
 kind create cluster --config infra/kind/cluster.yaml
 kubectl get nodes   # 1 control plane and 2 workers, all Ready
+kubectl apply -f infra/kind/namespaces.yaml
 ```
 
 The cluster is called `infer-platform`, with 1 control-plane node and 2
-workers. Host port `127.0.0.1:8000` maps to the chart's NodePort, `30080`. See
+workers. Host port `127.0.0.1:8000` maps to the chart's NodePort, `30080`.
+
+The API runs in the `inference-api` namespace, which enforces the "restricted"
+Pod Security level. CI creates it from the same manifest, so a chart that
+installs locally installs the same way in CI. See
 [`infra/kind/`](../infra/kind/).
 
 ### Install
@@ -39,14 +44,14 @@ workers. Host port `127.0.0.1:8000` maps to the chart's NodePort, `30080`. See
 ```sh
 docker build -t inference-api:0.1.0 app/
 kind load docker-image inference-api:0.1.0 --name infer-platform
-helm upgrade --install inference-api charts/inference-api \
+helm upgrade --install inference-api charts/inference-api -n inference-api \
   -f charts/inference-api/values-kind.yaml --wait
 ```
 
 Then try it:
 
 ```sh
-kubectl get pods -o wide   # 2 pods, one on each worker
+kubectl get pods -n inference-api -o wide   # 2 pods, one on each worker
 curl localhost:8000/health
 curl -X POST localhost:8000/predict -H 'content-type: application/json' -d '{"prompt": "hello"}'
 ```
@@ -58,7 +63,7 @@ Build the image under a **new tag** and pass it to Helm:
 ```sh
 docker build -t inference-api:0.1.1 app/
 kind load docker-image inference-api:0.1.1 --name infer-platform
-helm upgrade inference-api charts/inference-api \
+helm upgrade inference-api charts/inference-api -n inference-api \
   -f charts/inference-api/values-kind.yaml --set image.tag=0.1.1 --wait
 ```
 
@@ -80,9 +85,9 @@ touch /tmp/probe.stop; wait "$probe"
 ### Roll back, uninstall, tear down
 
 ```sh
-helm history inference-api              # list revisions
-helm rollback inference-api --wait      # back to the previous revision
-helm uninstall inference-api            # remove the release
+helm history inference-api -n inference-api           # list revisions
+helm rollback inference-api -n inference-api --wait   # back to the previous revision
+helm uninstall inference-api -n inference-api         # remove the release
 kind delete cluster --name infer-platform
 ```
 
@@ -110,7 +115,8 @@ profile.
 The [`charts` workflow](../.github/workflows/charts.yml) runs when `charts/`,
 `app/`, or `infra/kind/` changes (ignoring Markdown). It lints and renders the
 chart, then creates the same 3-node kind cluster in GitHub Actions, installs
-the chart into a namespace that enforces the "restricted" Pod Security level,
+the chart into the `inference-api` namespace from the same manifest as local
+setup, which enforces the "restricted" Pod Security level,
 and checks:
 
 - `/health`, `/predict`, and `/metrics` respond;

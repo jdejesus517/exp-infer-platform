@@ -1,0 +1,18 @@
+# Namespaces for the platform's services, applied after creating the cluster:
+#   kubectl apply -f infra/kind/namespaces.yaml
+# CI applies this same file, so local and CI deployments run under the same
+# rules.
+#
+# Enforcing the "restricted" Pod Security level rejects any pod that doesn't
+# meet it, so a regression in a chart's security settings fails the install.
+# Enforcement rejects pods, not Deployments, so warn mode is on too: it prints
+# the exact violation during `helm install` instead of only a timeout.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: inference-api
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest

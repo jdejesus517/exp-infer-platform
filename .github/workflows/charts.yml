@@ -92,18 +92,13 @@ jobs:
           docker build -t "inference-api:${IMAGE_TAG}" app/
           kind load docker-image "inference-api:${IMAGE_TAG}" --name infer-platform
 
-      # Enforcing the "restricted" Pod Security level makes the install fail if
-      # the chart's security settings ever regress. Enforcement rejects the
-      # pods, not the Deployment, so warn mode is on too: it prints the exact
-      # violation during `helm install` instead of only a timeout.
+      # The same manifest as local setup. It enforces the "restricted" Pod
+      # Security level, so the install fails if the chart's security settings
+      # ever regress.
       - name: Create namespace enforcing restricted Pod Security
         run: |
-          kubectl create namespace "$NAMESPACE"
-          kubectl label namespace "$NAMESPACE" \
-            pod-security.kubernetes.io/enforce=restricted \
-            pod-security.kubernetes.io/enforce-version=latest \
-            pod-security.kubernetes.io/warn=restricted \
-            pod-security.kubernetes.io/warn-version=latest
+          kubectl apply -f infra/kind/namespaces.yaml
+          kubectl get namespace "$NAMESPACE" --show-labels
 
       - name: Install chart
         run: |

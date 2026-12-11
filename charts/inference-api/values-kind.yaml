@@ -1,5 +1,5 @@
 # Overrides for the local kind cluster (infra/kind/cluster.yaml).
-#   helm upgrade --install inference-api charts/inference-api \
+#   helm upgrade --install inference-api charts/inference-api -n inference-api \
 #     -f charts/inference-api/values-kind.yaml --wait
 
 # The image is loaded into the cluster with `kind load docker-image`, so no

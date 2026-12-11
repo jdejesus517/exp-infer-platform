@@ -10,9 +10,14 @@ A local Kubernetes cluster for the platform, run with
 - Host port `127.0.0.1:8000` mapped to NodePort `30080`, where the inference
   API's Service listens.
 
+[`namespaces.yaml`](namespaces.yaml) defines the `inference-api` namespace,
+which enforces the "restricted" Pod Security level. The `charts` CI workflow
+applies the same file, so local and CI deployments follow the same rules.
+
 ```sh
 kind create cluster --config infra/kind/cluster.yaml   # create (from the repo root)
 kubectl get nodes                                      # 3 nodes, all Ready
+kubectl apply -f infra/kind/namespaces.yaml            # create the namespaces
 kind delete cluster --name infer-platform              # tear down
 ```
 
