@@ -1,6 +1,8 @@
 # Plan: monitor the platform with kube-prometheus-stack
 
-> **Status:** planned (December 2026). No step has started yet.
+> **Status:** done (December 2026). All eight steps are complete; how to use
+> the result is in the [monitoring README](../README.md). Follow-up work is
+> under [Later](#later).
 
 **Goal:** run [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
 on the local kind cluster, with every component on, so that:

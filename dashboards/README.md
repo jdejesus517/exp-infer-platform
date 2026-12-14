@@ -21,5 +21,9 @@ Grafana dashboards for the platform's metrics.
 
 ## Open questions
 
-- How dashboards get into Grafana: file provisioning, the Helm chart, or the
-  Grafana API.
+- How dashboards get into Grafana. Grafana now runs as part of
+  kube-prometheus-stack ([`infra/monitoring/`](../infra/monitoring/)), whose
+  dashboard sidecar loads dashboards from ConfigMaps labelled
+  `grafana_dashboard: "1"`; that's how its built-in dashboards are loaded. The
+  open part is where those ConfigMaps come from: this folder's JSON, packaged
+  by a chart, or generated some other way.

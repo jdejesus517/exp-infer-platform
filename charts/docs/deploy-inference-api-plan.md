@@ -188,7 +188,8 @@ component doesn't trigger it.
 
 - **Prometheus:** install the Prometheus stack in the cluster and add a
   `ServiceMonitor` for the API, so `/metrics` is actually scraped. Then the
-  dotted Prometheus line in the architecture diagram becomes solid.
+  dotted Prometheus line in the architecture diagram becomes solid. Done:
+  see the [monitoring plan](../../infra/monitoring/docs/monitoring-plan.md).
 - **Cloud cluster:** the same chart with a cloud values file, once
   `infra/terraform/` exists and a provider is chosen.
 - **Registry:** push images to a registry instead of `kind load`.

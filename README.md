@@ -10,8 +10,9 @@ evaluation.
 
 > **Status:** early. The inference API (`app/`) runs, with a stubbed `/predict`
 > that echoes its input, and deploys to a local Kubernetes cluster (kind) with
-> its Helm chart (`charts/`). The other components are planned and their
-> folders are placeholders.
+> its Helm chart (`charts/`). Prometheus, Grafana, and Alertmanager
+> (`infra/monitoring/`) monitor the cluster and scrape the API. The other
+> components are planned and their folders are placeholders.
 
 ## Architecture
 
@@ -19,9 +20,11 @@ evaluation.
 flowchart LR
     client([Client]) --> app[Inference API<br/>FastAPI]
     app -.-> llm[(LLM<br/>planned)]
-    prom[(Prometheus<br/>planned)] -. scrapes /metrics .-> app
+    prom[(Prometheus)] -- scrapes /metrics --> app
+    prom -- alerts --> am[Alertmanager]
     prom -. scrapes .-> exporter[GPU exporter<br/>planned]
-    grafana[Grafana dashboards<br/>planned] -.-> prom
+    grafana[Grafana] -- queries --> prom
+    dashboards[API dashboards<br/>planned] -.-> grafana
     mcp[MCP server<br/>planned] -. queries .-> prom
     agent([LLM / agent]) -.-> mcp
 
@@ -30,8 +33,9 @@ flowchart LR
     app -. retrieves context .-> vstore
 ```
 
-Solid lines exist today; dotted lines are planned. The API already serves
-Prometheus metrics at `/metrics`, but nothing scrapes them yet. The RAG path
+Solid lines exist today; dotted lines are planned. Grafana runs with the
+monitoring stack's built-in Kubernetes dashboards; the API's own dashboards
+are planned in [`dashboards/`](dashboards/). The RAG path
 shows retrieval from the inference API, but where retrieval happens is still
 an open question (see [`pipeline/`](pipeline/)).
 
@@ -42,11 +46,12 @@ an open question (see [`pipeline/`](pipeline/)).
 | [`app/`](app/) | FastAPI inference service: `/health`, `/predict`, and Prometheus `/metrics` | Working stub |
 | [`mcp-server/`](mcp-server/) | MCP server that exposes the platform's metrics to an LLM | Planned |
 | [`exporter/`](exporter/) | Prometheus exporter in Go publishing GPU metrics, used to work out cost per million tokens | Planned (stretch goal) |
-| [`dashboards/`](dashboards/) | Grafana dashboards for the platform's metrics | Planned |
+| [`dashboards/`](dashboards/) | Grafana dashboards for the platform's metrics | Planned (Grafana itself runs, from `infra/monitoring/`) |
 | [`evals/`](evals/) | LLM evaluation suites for quality and regressions | Planned |
 | [`pipeline/`](pipeline/) | RAG ingestion: Kafka → embeddings → vector store | Planned (week 9) |
 | [`charts/`](charts/) | Helm charts for deploying to Kubernetes | `inference-api` chart working on local kind |
 | [`infra/kind/`](infra/kind/) | Local Kubernetes cluster config: 1 control plane, 2 workers | Working |
+| [`infra/monitoring/`](infra/monitoring/) | Monitoring: kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | Working on local kind |
 | [`infra/terraform/`](infra/terraform/) | Cloud infrastructure as code (cloud provider not chosen yet) | Planned |
 | [`.github/workflows/`](.github/workflows/) | CI, one workflow per component | `app` and `charts` workflows in place |
 
@@ -70,6 +75,20 @@ curl localhost:8000/metrics
 For local development (tests, linting, type checks), see
 [`app/README.md`](app/README.md). To run it on a local Kubernetes cluster
 instead, see [`charts/README.md`](charts/README.md).
+
+## Services on the local cluster
+
+Everything the kind cluster exposes, all on `127.0.0.1` only. The host ports
+are mapped in [`infra/kind/cluster.yaml`](infra/kind/cluster.yaml).
+
+| Service | URL | Details |
+| --- | --- | --- |
+| Inference API | <http://localhost:8000> (docs at [`/docs`](http://localhost:8000/docs)) | [`charts/`](charts/) |
+| Prometheus | <http://localhost:9090> | [`infra/monitoring/`](infra/monitoring/) |
+| Grafana | <http://localhost:3000> (user `admin`, password in a Secret) | [`infra/monitoring/`](infra/monitoring/#reach-the-uis) |
+| Alertmanager | <http://localhost:9093> | [`infra/monitoring/`](infra/monitoring/) |
+
+When you expose a new service, add its port mapping and a row here.
 
 ## Repository conventions
 

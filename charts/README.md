@@ -32,12 +32,19 @@ kubectl apply -f infra/kind/namespaces.yaml
 ```
 
 The cluster is called `infer-platform`, with 1 control-plane node and 2
-workers. Host port `127.0.0.1:8000` maps to the chart's NodePort, `30080`.
+workers. Host port `127.0.0.1:8000` maps to the chart's NodePort, `30080`;
+the other host ports are for the monitoring stack.
 
 The API runs in the `inference-api` namespace, which enforces the "restricted"
 Pod Security level. CI creates it from the same manifest, so a chart that
 installs locally installs the same way in CI. See
 [`infra/kind/`](../infra/kind/).
+
+### Install the monitoring stack
+
+The chart's `values-kind.yaml` turns on a ServiceMonitor, so Prometheus
+scrapes the API. That type comes from kube-prometheus-stack, so install the
+stack first, as described in [`infra/monitoring/`](../infra/monitoring/#install-on-kind).
 
 ### Install
 
@@ -94,8 +101,8 @@ kind delete cluster --name infer-platform
 ## Configuration
 
 Common values in [`inference-api/values.yaml`](inference-api/values.yaml);
-[`values-kind.yaml`](inference-api/values-kind.yaml) only switches the Service
-to NodePort `30080`.
+[`values-kind.yaml`](inference-api/values-kind.yaml) switches the Service to
+NodePort `30080` and turns on the ServiceMonitor.
 
 | Value | Default | Purpose |
 | --- | --- | --- |
@@ -106,6 +113,7 @@ to NodePort `30080`.
 | `resources` | 100m CPU and 128Mi requested, 256Mi memory limit | Pod resources; no CPU limit |
 | `preStopSleepSeconds` | `5` | Keeps a stopping pod serving until it's out of rotation, so rollouts don't drop requests |
 | `podDisruptionBudget.maxUnavailable` | `1` | At most 1 pod down at a time during node drains, so a drain never takes every replica |
+| `serviceMonitor.enabled` / `serviceMonitor.interval` | `false` / `30s` | A Prometheus Operator ServiceMonitor that scrapes `/metrics`. Needs the operator's CRDs ([`infra/monitoring/`](../infra/monitoring/)) |
 
 The pods meet Kubernetes' "restricted" Pod Security level: non-root UID 10001,
 read-only root filesystem, no Linux capabilities, and the default seccomp
@@ -114,16 +122,19 @@ profile.
 ## CI
 
 The [`charts` workflow](../.github/workflows/charts.yml) runs when `charts/`,
-`app/`, or `infra/kind/` changes (ignoring Markdown). It lints and renders the
-chart, then creates the same 3-node kind cluster in GitHub Actions, installs
-the chart into the `inference-api` namespace from the same manifest as local
-setup, which enforces the "restricted" Pod Security level,
-and checks:
+`app/`, `infra/kind/`, or `infra/monitoring/` changes (ignoring Markdown). It
+lints and renders the chart and the monitoring stack's values, then creates
+the same 3-node kind cluster in GitHub Actions. It installs the monitoring
+stack, then the chart into the `inference-api` namespace, created from the
+same manifest as local setup, which enforces the "restricted" Pod Security
+level. Then it checks:
 
 - `/health`, `/predict`, and `/metrics` respond;
+- Prometheus scrapes both API pods, has their request metrics, and has no
+  target down;
 - the 2 replicas run on different workers;
-- draining both workers at once leaves one replica serving, because the
-  disruption budget refuses the second eviction;
+- draining the API's pods from both workers at once leaves one replica
+  serving, because the disruption budget refuses the second eviction;
 - a rolling upgrade and a rollback each finish with no failed requests.
 
 ## Conventions
@@ -138,5 +149,3 @@ and checks:
 
 - Which cloud Kubernetes service to target. This depends on the cloud
   provider, which isn't chosen yet (see [`infra/terraform/`](../infra/terraform/)).
-- Whether Prometheus and Grafana are installed from upstream charts or managed
-  separately.
