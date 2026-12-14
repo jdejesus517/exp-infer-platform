@@ -1,7 +1,8 @@
-# CI for the Helm charts in charts/.
-# Runs when a chart, the app it deploys, the kind cluster config, or this
-# workflow changes, ignoring Markdown-only changes. A change to the app can
-# break the deployment, so app/ is included.
+# CI for the Helm charts in charts/, deployed with the monitoring stack
+# (infra/monitoring/) that scrapes them.
+# Runs when a chart, the app it deploys, the kind cluster config, the
+# monitoring config, or this workflow changes, ignoring Markdown-only changes.
+# A change to the app can break the deployment, so app/ is included.
 name: charts
 
 on:
@@ -14,6 +15,8 @@ on:
       - "!app/**/*.md"
       - "infra/kind/**"
       - "!infra/kind/**/*.md"
+      - "infra/monitoring/**"
+      - "!infra/monitoring/**/*.md"
       - ".github/workflows/charts.yml"
   pull_request:
     paths:
@@ -23,6 +26,8 @@ on:
       - "!app/**/*.md"
       - "infra/kind/**"
       - "!infra/kind/**/*.md"
+      - "infra/monitoring/**"
+      - "!infra/monitoring/**/*.md"
       - ".github/workflows/charts.yml"
   workflow_dispatch:
 
@@ -41,6 +46,13 @@ env:
   RELEASE: inference-api
   NAMESPACE: inference-api
   IMAGE_TAG: ci
+  # kube-prometheus-stack; keep in step with infra/monitoring/README.md.
+  STACK_CHART: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
+  STACK_VERSION: 96.2.1
+  STACK_RELEASE: monitoring
+  STACK_NAMESPACE: monitoring
+  STACK_VALUES: infra/monitoring/values.yaml
+  STACK_KIND_VALUES: infra/monitoring/values-kind.yaml
 
 jobs:
   lint:
@@ -63,12 +75,14 @@ jobs:
         run: |
           helm template "$RELEASE" "$CHART" > /dev/null
           helm template "$RELEASE" "$CHART" -f "$KIND_VALUES" > /dev/null
+          helm template "$STACK_RELEASE" "$STACK_CHART" --version "$STACK_VERSION" \
+            -n "$STACK_NAMESPACE" -f "$STACK_VALUES" -f "$STACK_KIND_VALUES" > /dev/null
 
   deploy:
     name: Deploy to kind and smoke-test
     needs: lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -92,13 +106,21 @@ jobs:
           docker build -t "inference-api:${IMAGE_TAG}" app/
           kind load docker-image "inference-api:${IMAGE_TAG}" --name infer-platform
 
-      # The same manifest as local setup. It enforces the "restricted" Pod
-      # Security level, so the install fails if the chart's security settings
-      # ever regress.
-      - name: Create namespace enforcing restricted Pod Security
+      # The same manifest as local setup. The API's namespace enforces the
+      # "restricted" Pod Security level, so the install fails if the chart's
+      # security settings ever regress.
+      - name: Create namespaces
         run: |
           kubectl apply -f infra/kind/namespaces.yaml
-          kubectl get namespace "$NAMESPACE" --show-labels
+          kubectl get namespace "$NAMESPACE" "$STACK_NAMESPACE" --show-labels
+
+      # Installed first: the chart's ServiceMonitor needs the stack's CRDs.
+      - name: Install the monitoring stack
+        run: |
+          helm install "$STACK_RELEASE" "$STACK_CHART" --version "$STACK_VERSION" \
+            -n "$STACK_NAMESPACE" -f "$STACK_VALUES" -f "$STACK_KIND_VALUES" \
+            --wait --timeout 10m
+          kubectl get pods -n "$STACK_NAMESPACE" -o wide
 
       - name: Install chart
         run: |
@@ -115,6 +137,35 @@ jobs:
           echo
           curl -sf localhost:8000/metrics | grep -q '^http_requests_total'
           echo "/metrics ok"
+
+      # Through the Prometheus API on the kind port mapping. Targets appear
+      # after service discovery and their first scrape, so wait for all three
+      # conditions rather than checking once.
+      - name: Check Prometheus scrapes the API and every target is up
+        timeout-minutes: 5
+        run: |
+          prom=http://localhost:9090/api/v1
+          for attempt in $(seq 1 36); do
+            if ! targets=$(curl -sf "$prom/targets"); then
+              echo "attempt ${attempt}: Prometheus not reachable yet"
+              sleep 5
+              continue
+            fi
+            api_up=$(jq --arg ns "$NAMESPACE" '[.data.activeTargets[]
+              | select(.labels.namespace == $ns and .health == "up")] | length' <<< "$targets")
+            not_up=$(jq '[.data.activeTargets[] | select(.health != "up")] | length' <<< "$targets")
+            series=$(curl -sf "$prom/query" --data-urlencode \
+              "query=http_requests_total{namespace=\"$NAMESPACE\"}" | jq '.data.result | length')
+            echo "attempt ${attempt}: API targets up: ${api_up}/2, targets not up: ${not_up}, API request series: ${series}"
+            if [[ $api_up -eq 2 && $not_up -eq 0 && $series -gt 0 ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Prometheus isn't scraping as expected (see the last attempt). Targets not up:" >&2
+          jq -r '.data.activeTargets[] | select(.health != "up")
+            | "\(.labels.job) \(.scrapeUrl) \(.health) \(.lastError)"' <<< "$targets" >&2
+          exit 1
 
       - name: Check replicas run on different workers
         run: |
@@ -219,3 +270,5 @@ jobs:
           kubectl describe pods -n "$NAMESPACE" || true
           kubectl logs -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE" --tail=100 --prefix || true
           kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp || true
+          kubectl get pods -n "$STACK_NAMESPACE" -o wide || true
+          kubectl get events -n "$STACK_NAMESPACE" --sort-by=.lastTimestamp || true

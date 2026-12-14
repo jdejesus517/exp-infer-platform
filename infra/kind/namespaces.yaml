@@ -1,12 +1,15 @@
-# Namespaces for the platform's services, applied after creating the cluster:
+# Namespaces for the platform, applied after creating the cluster:
 #   kubectl apply -f infra/kind/namespaces.yaml
 # CI applies this same file, so local and CI deployments run under the same
 # rules.
 #
-# Enforcing the "restricted" Pod Security level rejects any pod that doesn't
-# meet it, so a regression in a chart's security settings fails the install.
-# Enforcement rejects pods, not Deployments, so warn mode is on too: it prints
-# the exact violation during `helm install` instead of only a timeout.
+# Each namespace sets its Pod Security level explicitly. Warn mode prints the
+# exact violation during `helm install`; enforcement alone rejects the pods
+# but not the Deployment, so an install would only time out.
+
+# The services: "restricted", the strictest level. Any pod that doesn't meet
+# it is rejected, so a regression in a chart's security settings fails the
+# install.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -16,3 +19,15 @@ metadata:
     pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: latest
+---
+# kube-prometheus-stack (infra/monitoring/): "privileged", because
+# node-exporter reads each node's metrics through hostNetwork, hostPID, and
+# read-only hostPath mounts of the node's /proc, /sys, and root filesystem,
+# all of which "restricted" and "baseline" forbid. Keep only monitoring here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest

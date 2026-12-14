@@ -1,0 +1,18 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- /* Needs the Prometheus Operator's CRDs (infra/monitoring/). */}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "inference-api.fullname" . }}
+  labels:
+    {{- include "inference-api.labels" . | nindent 4 }}
+spec:
+  # Scrape every pod behind the Service, through the Service's endpoints.
+  selector:
+    matchLabels:
+      {{- include "inference-api.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+{{- end }}

@@ -9,3 +9,8 @@ service:
   type: NodePort
   # kind maps host 127.0.0.1:8000 to this port on the control-plane node.
   nodePort: 30080
+
+# The local cluster runs kube-prometheus-stack (infra/monitoring/), so let
+# Prometheus scrape the API.
+serviceMonitor:
+  enabled: true

@@ -79,6 +79,13 @@ podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
 
+# A Prometheus Operator ServiceMonitor that scrapes /metrics. Off by default:
+# the ServiceMonitor type only exists where the operator is installed (see
+# infra/monitoring/), and installing the chart elsewhere would fail.
+serviceMonitor:
+  enabled: false
+  interval: 30s
+
 # Spread replicas across nodes. ScheduleAnyway makes it a preference, so pods
 # still schedule when only one node is available (for example during a drain).
 topologySpread:

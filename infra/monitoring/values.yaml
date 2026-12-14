@@ -1,0 +1,18 @@
+# kube-prometheus-stack settings for any cluster. Local kind overrides are in
+# values-kind.yaml. Install (see README.md):
+#   helm upgrade --install monitoring \
+#     oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+#     --version 96.2.1 -n monitoring \
+#     -f infra/monitoring/values.yaml -f infra/monitoring/values-kind.yaml
+
+prometheus:
+  prometheusSpec:
+    # By default Prometheus only selects monitors and rules labelled with this
+    # release's name. Select them from every namespace instead, so a service's
+    # chart (for example charts/inference-api) can ship its own ServiceMonitor
+    # without knowing how the stack was installed.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false

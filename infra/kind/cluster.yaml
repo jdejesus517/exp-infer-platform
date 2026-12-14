@@ -1,19 +1,59 @@
 # Local Kubernetes cluster for the platform, run with kind.
 #   Create: kind create cluster --config infra/kind/cluster.yaml
 #   Delete: kind delete cluster --name infer-platform
-# See charts/docs/deploy-inference-api-plan.md.
+# See charts/docs/deploy-inference-api-plan.md and
+# infra/monitoring/docs/monitoring-plan.md.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: infer-platform
+# kubeadm binds the control plane's metrics endpoints to 127.0.0.1, where
+# Prometheus (infra/monitoring/) can't reach them. Serve them on every
+# interface instead; the cluster is only reachable from this machine.
+# kind generates kubeadm's v1beta4 config, where extraArgs is a list.
+kubeadmConfigPatches:
+  - |
+    kind: ClusterConfiguration
+    controllerManager:
+      extraArgs:
+        - name: bind-address
+          value: 0.0.0.0
+    scheduler:
+      extraArgs:
+        - name: bind-address
+          value: 0.0.0.0
+    etcd:
+      local:
+        extraArgs:
+          - name: listen-metrics-urls
+            value: http://0.0.0.0:2381
+  - |
+    kind: KubeProxyConfiguration
+    metricsBindAddress: 0.0.0.0:10249
 nodes:
   - role: control-plane
     image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
-    # The inference API's NodePort, reachable at http://localhost:8000 only
-    # from this machine. NodePorts are open on every node, so this reaches
-    # pods running on the workers too.
+    # Host ports for the platform's NodePorts, reachable only from this
+    # machine. NodePorts are open on every node, so these reach pods running
+    # on the workers too.
     extraPortMappings:
+      # Inference API (charts/inference-api/values-kind.yaml)
       - containerPort: 30080
         hostPort: 8000
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      # Prometheus (infra/monitoring/values-kind.yaml)
+      - containerPort: 30090
+        hostPort: 9090
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      # Grafana
+      - containerPort: 30030
+        hostPort: 3000
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      # Alertmanager
+      - containerPort: 30093
+        hostPort: 9093
         listenAddress: "127.0.0.1"
         protocol: TCP
   - role: worker
